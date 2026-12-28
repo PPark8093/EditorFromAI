@@ -21,7 +21,14 @@ jobs:
       - run: npm ci
       - run: npm run dist
       - run: npm test
-      - run: npm run e2e -- dist/win-unpacked/EditorFromAI.exe
+      - name: 설치 파일로 설치한 뒤 실행 테스트
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist/EditorFromAI-Setup-*.exe).FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter EditorFromAI.exe | Select-Object -First 1
+          if (-not $exe) { throw '설치된 실행 파일이 없어요' }
+          Write-Host $exe.FullName
+          npm run e2e -- $exe.FullName
       - uses: actions/upload-artifact@v4
         if: always()
         with:
