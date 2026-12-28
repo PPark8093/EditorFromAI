@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: blob: data:; media-src media: blob:; connect-src 'self' media:">
+  <title>EditorFromAI</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="group">
+      <button id="btn-new" title="새 프로젝트 (Ctrl+N)">새로 만들기</button>
+      <button id="btn-open" title="프로젝트 열기 (Ctrl+O)">열기</button>
+      <button id="btn-save" title="프로젝트 저장 (Ctrl+S)">저장</button>
+    </div>
+    <div class="group">
+      <button id="btn-undo" title="실행 취소 (Ctrl+Z)">실행 취소</button>
+      <button id="btn-redo" title="다시 실행 (Ctrl+Y)">다시 실행</button>
+    </div>
+    <div class="project-name" id="project-name"></div>
+    <div class="group">
+      <button id="btn-help" title="단축키 보기 (F1)">단축키</button>
+      <button id="btn-export" class="primary" title="내보내기 (Ctrl+E)">내보내기</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="panel left">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="media" aria-selected="true">미디어</button>
+        <button role="tab" data-tab="subtitles" aria-selected="false">자막</button>
+      </div>
+      <div class="tab-body" data-body="media">
+        <button id="btn-import" class="wide">영상, 음악, 사진 불러오기</button>
+        <div id="media-list" class="media-list"></div>
+      </div>
+      <div class="tab-body" data-body="subtitles" hidden>
+        <button id="btn-add-sub" class="wide" title="T">재생 위치에 자막 추가</button>
+        <div class="row-buttons">
+          <button id="btn-srt-open">SRT 불러오기</button>
+          <button id="btn-srt-save">SRT 저장</button>
+        </div>
+        <div id="subtitle-list" class="subtitle-list"></div>
+      </div>
+    </section>
+
+    <section class="preview">
+      <div class="stage" id="stage">
+        <canvas id="canvas"></canvas>
+        <div id="sub-outline" class="sub-outline" hidden></div>
+        <div id="buffering" class="buffering" hidden>불러오는 중</div>
+      </div>
+      <div class="transport">
+        <span id="timecode" class="timecode">00:00:00.00 / 00:00:00.00</span>
+        <div class="group">
+          <button id="btn-start" class="icon" title="처음으로 (Home)" aria-label="처음으로"><svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg></button>
+          <button id="btn-prev" class="icon" title="한 프레임 뒤로 (←)" aria-label="한 프레임 뒤로"><svg viewBox="0 0 16 16"><path d="M11 3v10L4 8z"/></svg></button>
+          <button id="btn-play" class="icon play" title="재생/멈춤 (Space)" aria-label="재생"><svg viewBox="0 0 16 16"><path class="p-play" d="M4 2l10 6-10 6z"/><path class="p-pause" d="M4 2h3v12H4zM9 2h3v12H9z"/></svg></button>
+          <button id="btn-next" class="icon" title="한 프레임 앞으로 (→)" aria-label="한 프레임 앞으로"><svg viewBox="0 0 16 16"><path d="M5 3l7 5-7 5z"/></svg></button>
+          <button id="btn-end" class="icon" title="끝으로 (End)" aria-label="끝으로"><svg viewBox="0 0 16 16"><path d="M11 3h2v10h-2zM3 3l7 5-7 5z"/></svg></button>
+        </div>
+        <label class="monitor">듣기 음량 <input id="monitor" type="range" min="0" max="100" value="100"></label>
+      </div>
+    </section>
+
+    <section class="panel right" id="inspector"></section>
+  </main>
+
+  <section class="timeline">
+    <div class="timeline-tools">
+      <div class="group">
+        <button id="btn-split" title="재생 위치에서 자르기 (S)">자르기</button>
+        <button id="btn-trim-left" title="재생 위치 앞부분 버리기 (Q)">앞 버리기</button>
+        <button id="btn-trim-right" title="재생 위치 뒷부분 버리기 (W)">뒤 버리기</button>
+        <button id="btn-delete" title="선택 항목 삭제 (Delete)">삭제</button>
+        <button id="btn-duplicate" title="복제 (Ctrl+D)">복제</button>
+      </div>
+      <label class="check" title="켜 두면 컷편집을 할 때 자막이 장면을 따라 움직여요"><input type="checkbox" id="chk-link"> 자막 연동</label>
+      <label class="check" title="켜 두면 끝부분이 서로 달라붙어요"><input type="checkbox" id="chk-snap" checked> 자석</label>
+      <div class="spacer"></div>
+      <div class="group zoom">
+        <button id="btn-fit" title="전체 보기 (Shift+Z)">전체 보기</button>
+        <input id="zoom" type="range" min="0" max="100" value="50" aria-label="타임라인 확대">
+      </div>
+    </div>
+    <div class="timeline-body">
+      <div class="track-labels" id="track-labels"></div>
+      <div class="timeline-scroll" id="timeline-scroll">
+        <div class="timeline-content" id="timeline-content">
+          <canvas id="ruler" class="ruler" height="26"></canvas>
+          <div id="tracks" class="tracks"></div>
+          <div id="playhead" class="playhead"></div>
+          <div id="snapline" class="snapline" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="drop-hint" class="drop-hint" hidden>여기에 놓으면 불러와요</div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="dialogs"></div>
+</body>
+</html>

@@ -1,0 +1,67 @@
+{
+  "name": "editor-from-ai",
+  "productName": "EditorFromAI",
+  "version": "0.1.0",
+  "description": "자막, 컷편집, 효과, 음량 조절과 GPU 인코딩을 지원하는 윈도우용 영상 편집기",
+  "author": "PPark8093",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "ffmpeg": "node scripts/fetch-ffmpeg.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node e2e/run.js",
+    "dist": "node scripts/fetch-ffmpeg.js win32 && electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.editorfromai.app",
+    "productName": "EditorFromAI",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/ffmpeg-win32",
+        "to": "ffmpeg"
+      },
+      {
+        "from": "THIRD_PARTY.md",
+        "to": "THIRD_PARTY.md"
+      }
+    ],
+    "electronLanguages": [
+      "ko",
+      "en-US"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "efai",
+        "name": "EditorFromAI 프로젝트",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  }
+}
