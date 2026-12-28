@@ -69,7 +69,7 @@ const PRESETS = {
 
 /**
  * @param {{codec:string,backend:string,rateMode:'quality'|'bitrate',quality:string,
- *   bitrate:number,speed:string}} s  bitrate는 Mbps
+ *   bitrate:number,speed:string,qsvCqp?:boolean}} s  bitrate는 Mbps
  */
 export function videoEncoderArgs(s, fps) {
   const { codec, backend } = s;
@@ -91,7 +91,10 @@ export function videoEncoderArgs(s, fps) {
     args.push(...(byBitrate ? rate : ['-cq', q, '-b:v', '0']));
   } else if (backend === 'qsv') {
     args.push('-preset', preset);
-    args.push(...(byBitrate ? rate : ['-global_quality', q]));
+    // 기본은 화질 고정(ICQ)이고, 드라이버가 지원하지 않으면 양자화 고정(CQP)을 쓴다. AV1은 CQP 척도가 0~255다.
+    if (byBitrate) args.push(...rate);
+    else if (s.qsvCqp) args.push('-q:v', codec === 'av1' ? String(Number(q) * 4) : q);
+    else args.push('-global_quality', q);
   } else if (backend === 'amf') {
     args.push('-quality', preset);
     args.push(...(byBitrate ? ['-rc', 'vbr_peak', ...rate] : ['-rc', 'cqp', '-qp_i', q, '-qp_p', q]));

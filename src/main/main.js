@@ -339,8 +339,8 @@ handle('export:run', async ({ project, settings, output, overlay, images }) => {
   try {
     const encoders = await probeEncoders();
     const enc = encoders.find((e) => e.codec === settings.codec && e.backend === settings.backend);
-    const full = { ...settings, deviceArgs: enc?.deviceArgs ?? [] };
-    if (enc && !enc.ok) log(enc.log ?? enc.reason);
+    const full = { ...settings, deviceArgs: enc?.deviceArgs ?? [], qsvCqp: enc?.qsvCqp ?? false };
+    for (const e of encoders) log(`${e.codec} ${e.backend}: ${e.ok ? `ok ${e.deviceArgs.join(' ')}${e.qsvCqp ? ' cqp' : ''}` : e.log ?? e.reason}`);
     const attempt = (s) => exportVideo({ project, settings: s, output, jobDir: dir, overlay, images }, { signal, onProgress, log });
     let result;
     try {
