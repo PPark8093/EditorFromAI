@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const VERSION = 'v1.9.2';
 const BUILDS = {
-  win32: { file: 'whisper-bin-x64.zip', sha256: '49dcc16de826f20bd53d44f947a1ae49dfa81f86cad67a64d80820cb192d674a', keep: /^(whisper-cli\.exe|whisper\.dll|ggml.*\.dll)$/ },
-  linux: { file: 'whisper-bin-ubuntu-x64.tar.gz', sha256: '46811a3ecf584307480a220b9ef5ff81b7b22dc41577cbc274ce3afc61f753b1', keep: /^(whisper-cli|libwhisper\.so.*|libggml.*)$/ },
+  win32: { file: 'whisper-bin-x64.zip', sha256: '49dcc16de826f20bd53d44f947a1ae49dfa81f86cad67a64d80820cb192d674a', keep: /^(whisper-cli\.exe|whisper-vad-speech-segments\.exe|whisper\.dll|ggml.*\.dll)$/ },
+  linux: { file: 'whisper-bin-ubuntu-x64.tar.gz', sha256: '46811a3ecf584307480a220b9ef5ff81b7b22dc41577cbc274ce3afc61f753b1', keep: /^(whisper-cli|whisper-vad-speech-segments|libwhisper\.so.*|libggml.*)$/ },
 };
 // 말이 있는 부분만 골라내는 작은 모델. 이름과 달리 실제로 쓰는 모델이다.
 const VAD = { source: 'for-tests-silero-v6.2.0-ggml.bin', file: 'ggml-silero-v6.2.0.bin', sha256: '2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987' };
@@ -20,7 +20,7 @@ const build = BUILDS[platform];
 if (!build) throw new Error(`지원하지 않는 플랫폼: ${platform}`);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const target = path.join(root, 'vendor', `whisper-${platform}`);
-const marker = path.join(target, `.${build.sha256}`);
+const marker = path.join(target, `.2-${build.sha256}`);
 if (existsSync(marker)) {
   console.log(`whisper.cpp 준비됨: ${target}`);
   process.exit(0);

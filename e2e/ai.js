@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
@@ -215,10 +215,25 @@ if (process.env.E2E_SPEECH) {
     const started = Date.now();
     const r = await finish(await use('transcribe', { language, add_subtitles: true, replace_existing: true }));
     console.log(`   ${((Date.now() - started) / 1000).toFixed(0)}초\n${r.transcript}`);
+    const cache = path.join(userData, 'media-cache');
+    const files = (await readdir(cache)).filter((n) => n.endsWith('.json'));
+    const ages = await Promise.all(files.map(async (n) => (await stat(path.join(cache, n))).mtimeMs));
+    const words = JSON.parse(await readFile(path.join(cache, files[ages.indexOf(Math.max(...ages))]), 'utf8'));
+    console.log(`   낱말: ${words.map((w) => `${w.start.toFixed(2)}${w.text}`).join(' ')}`);
     assert.match(r.transcript.replace(/\[[^\]]*\]\s*/g, ' '), pattern);
     const p = await use('get_project');
     assert.equal(p.subtitle_count, r.count);
-    assert.ok(p.subtitles[0].start > 1.7 && p.subtitles[0].start < 3.5, `첫 자막 ${p.subtitles[0].start}초`);
+    // 같은 말이 두 번 나오므로 뒤쪽 자막은 앞쪽을 한 바퀴만큼 민 것과 같아야 하고, 사이의 조용한 3초에는 자막이 없어야 한다.
+    const { stdout } = await run(ffprobePath, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f(`${name}.wav`)]);
+    const spoken = Number(stdout);
+    const lap = spoken + 3;
+    const half = p.subtitles.length / 2;
+    assert.ok(Number.isInteger(half), '두 번 말한 만큼 인식해야 해요');
+    p.subtitles.forEach((s, i) => {
+      const begins = 2 + (i < half ? 0 : lap);
+      assert.ok(s.start > begins - 0.1 && s.end < begins + spoken + 0.4, `조용한 곳에 자막이 있어요: ${s.start}~${s.end}`);
+      if (i >= half) near(s.start, p.subtitles[i - half].start + lap, 0.4);
+    });
     const again = await use('transcribe', { language });
     assert.equal(again.status, 'done');
     await use('seek', { time: p.subtitles[0].start + 0.1 });

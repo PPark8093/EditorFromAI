@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { findMediaFiles, freePath } from '../src/main/files.js';
-import { parseWords } from '../src/main/speech.js';
+import { alignWords, packChunks, parseSegments } from '../src/main/speech.js';
 import {
   cleanRanges, cutRanges, describeProject, findById, findSilence, speechSpans, wordsOnTimeline, wordsToCues,
 } from '../src/shared/aiEdits.js';
@@ -114,9 +114,23 @@ test('자막은 길이, 문장 끝, 쉬는 곳에서 나뉘고 겹치지 않는�
   assert.equal(cues[0].end, cues[1].start);
 });
 
-test('음성 인식 결과에서 소리 표시는 뺀다', () => {
-  const json = { transcription: [{ offsets: { from: 0, to: 500 }, text: ' [음악]' }, { offsets: { from: 500, to: 900 }, text: ' 안녕' }, { offsets: { from: 900, to: 900 }, text: '' }] };
-  assert.deepEqual(parseWords(json, 30), [{ start: 30.5, end: 30.9, text: ' 안녕' }]);
+test('말 구간을 읽어 길게 쉬는 곳에서 덩어리를 나눈다', () => {
+  const segments = parseSegments('Speech segment 0: start = 331.00, end = 530.00\nSpeech segment 1: start = 625.00, end = 744.00\nSpeech segment 2: start = 1000.00, end = 1100.00\n');
+  assert.deepEqual(segments[0], { start: 3.31, end: 5.3 });
+  assert.deepEqual(packChunks(segments).map((c) => [c.start, c.end]), [[3.31, 7.44], [10, 11]]);
+  const long = Array.from({ length: 10 }, (_, i) => ({ start: i * 5, end: i * 5 + 4.8 }));
+  assert.ok(packChunks(long).every((c) => c.end - c.start <= 28));
+});
+
+test('낱말 시간을 말이 있는 구간 안에 맞추고 소리 표시는 뺀다', () => {
+  const word = (text, from, dtw) => ({ text, offsets: { from: from * 1000, to: from * 1000 + 100 }, tokens: [{ t_dtw: -1 }, { t_dtw: dtw * 100 }] });
+  const json = { transcription: [word(' [음악]', 0, 0), word(' 안녕', 0.2, 0.3), word(' 여러분', 0.5, 0.8), word(' 저는', 1.2, 2.9), { text: ' 봄이', offsets: { from: 3500, to: 3600 } }] };
+  const words = alignWords(json, { offset: 10, segments: [{ start: 10.2, end: 11.5 }, { start: 13, end: 14 }] });
+  assert.deepEqual(words.map((w) => w.text), [' 안녕', ' 여러분', ' 저는', ' 봄이']);
+  [[10.3, 10.8], [10.8, 11.5], [13, 13.5], [13.5, 14]].forEach(([start, end], i) => {
+    near(words[i].start, start);
+    near(words[i].end, end);
+  });
 });
 
 test('요약은 기본값을 빼고 줄인 id로 다시 찾을 수 있다', () => {
