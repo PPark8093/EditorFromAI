@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODEL, transcribe } from '../src/main/speech.js';
+import { LIMITS, MODEL, transcribe } from '../src/main/speech.js';
 
 Object.assign(MODEL, {
   file: 'ggml-tiny-q5_1.bin', dtw: 'tiny', sha1: '2827a03e495b1ed3048ef28a6a4620537db4ee51',
   url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin',
 });
+LIMITS.stall = 10 * 60000; // CPU로 흉내 내면 GPU보다 훨씬 느리다
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'e2e', 'out-gpu');
 await rm(out, { recursive: true, force: true });

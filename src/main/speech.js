@@ -134,7 +134,7 @@ async function writeChunk(pcm, chunk, file) {
 }
 
 const CPU = { name: 'CPU' };
-const STALL = 120000; // GPU가 이만큼 아무 소식이 없으면 멈춘 것으로 본다. 처음에는 셰이더를 준비하느라 오래 걸릴 수 있다
+export const LIMITS = { stall: 120000 }; // GPU가 이만큼 아무 소식이 없으면 멈춘 것으로 본다. 처음에는 셰이더를 준비하느라 오래 걸릴 수 있다
 const RETRY = 10 * 60000;
 const passed = new Set();
 const failed = new Map();
@@ -167,7 +167,7 @@ function whisper(engine, files, { language, modelDir, signal, onError }) {
     '-m', MODEL.file, '-l', language, '-t', String(threads), '-ml', '1', '-sow', '-sns', '-dtw', MODEL.dtw, '-nfa', '-ojf', '-pp',
     ...(gpu ? ['-dev', String(engine.index)] : ['-ng']),
     ...files.flatMap((f) => ['-f', `${f}.wav`, '-of', f]),
-  ], { signal, cwd: modelDir, stall: gpu ? STALL : 0, onData: () => {}, onError });
+  ], { signal, cwd: modelDir, stall: gpu ? LIMITS.stall : 0, onData: () => {}, onError });
 }
 
 const readResult = (modelDir, file) => readFile(path.join(modelDir, `${file}.json`), 'utf8').then(JSON.parse).catch(() => null);

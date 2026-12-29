@@ -32,7 +32,7 @@ jobs:
           $file = "$env:RUNNER_TEMP/vulkan-sdk.exe"
           curl.exe -fL --retry 3 -sS -o $file "https://sdk.lunarg.com/sdk/download/$env:VERSION/windows/vulkansdk-windows-X64-$env:VERSION.exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Write-Host (Get-FileHash $file).Hash
+          if ((Get-FileHash $file).Hash -ne 'BCF2D75AA9556889AB974858666E20B3655B6055A0DB704CCB47279FF33B5BFE') { throw '체크섬이 달라요' }
           Start-Process $file -ArgumentList '--accept-licenses --default-answer --confirm-command install' -Wait
           "VULKAN_SDK=C:/VulkanSDK/$env:VERSION" >> $env:GITHUB_ENV
           "C:/VulkanSDK/$env:VERSION/Bin" >> $env:GITHUB_PATH
@@ -63,10 +63,11 @@ jobs:
         env:
           MESA: 26.3.3
           GGML_VK_VISIBLE_DEVICES: '0'
+          GGML_VK_DISABLE_COOPMAT: '1' # 흉내 낼 때는 이 기능이 오히려 느리다
         run: |
           curl.exe -fL --retry 3 -sS -o "$env:RUNNER_TEMP/mesa.7z" "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Write-Host (Get-FileHash "$env:RUNNER_TEMP/mesa.7z").Hash
+          if ((Get-FileHash "$env:RUNNER_TEMP/mesa.7z").Hash -ne '13E1EAC06EAE95235D9FC539479E76249AAE620073DB2A9F3724C25A4D92F48C') { throw '체크섬이 달라요' }
           7z x "$env:RUNNER_TEMP/mesa.7z" "-o$env:RUNNER_TEMP/mesa" -y | Out-Null
           $icd = (Get-ChildItem "$env:RUNNER_TEMP/mesa/x64" -Recurse -Filter 'lvp_icd*.json' | Select-Object -First 1).FullName
           New-Item 'HKLM:/SOFTWARE/Khronos/Vulkan/Drivers' -Force | Out-Null
