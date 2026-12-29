@@ -259,6 +259,56 @@ function syncPaused(project) {
   }
 }
 
+/** 멈춘 화면에 보일 장면이 모두 제 위치까지 읽혔는지 */
+function settled(project) {
+  const frame = 1 / fpsExact(project.fps);
+  return visibleItems(project).every((item) => {
+    const media = mediaById(project, item.clip.mediaId);
+    const { status } = mediaInfo(media.id);
+    if (status === 'loading' || status === 'proxy') return false;
+    if (media.kind !== 'video' || status !== 'ready') return true;
+    const p = players.get(item.clip.id);
+    if (!p) return false;
+    if (p.el.error) return true;
+    const want = sourceTime(item, Math.min(store.time, item.end - frame));
+    return p.ready && !p.el.seeking && p.want === null && (Math.abs(p.el.currentTime - want) < 0.1 || p.el.duration - want < 0.1);
+  });
+}
+
+/** 여러 시점의 완성된 화면을 JPEG로 담는다. 끝나면 재생 위치를 되돌린다. */
+export async function capture(times, longSide, quality) {
+  pause();
+  const before = store.time;
+  const k = Math.min(1, longSide / Math.max(canvas.width, canvas.height));
+  const shot = document.createElement('canvas');
+  shot.width = Math.round(canvas.width * k);
+  shot.height = Math.round(canvas.height * k);
+  const g = shot.getContext('2d', { alpha: false });
+  const result = [];
+  try {
+    for (const t of times) {
+      seek(t);
+      const { project } = store;
+      const deadline = performance.now() + 10000;
+      syncPaused(project);
+      while (!settled(project)) {
+        if (performance.now() > deadline) throw new Error('장면을 읽지 못했어요. 미리보기 파일을 만드는 중이면 잠시 뒤에 다시 시도해 주세요.');
+        await new Promise((r) => { setTimeout(r, 15); });
+        if (playing || Math.abs(store.time - t) > 1 / fpsExact(project.fps) + 1e-6 || store.project !== project) {
+          throw new Error('장면을 보는 동안 사용자가 편집기를 조작했어요. 다시 시도해 주세요.');
+        }
+        syncPaused(project);
+      }
+      draw(project);
+      g.drawImage(canvas, 0, 0, shot.width, shot.height);
+      result.push({ time: store.time, data: shot.toDataURL('image/jpeg', quality).split(',')[1] });
+    }
+  } finally {
+    if (!playing) seek(before);
+  }
+  return result;
+}
+
 function collectIdle() {
   if (players.size <= MAX_IDLE_PLAYERS) return;
   const now = performance.now();

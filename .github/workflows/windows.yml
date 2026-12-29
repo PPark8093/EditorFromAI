@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,11 +29,21 @@ jobs:
           if (-not $exe) { throw '설치된 실행 파일이 없어요' }
           Write-Host $exe.FullName
           npm run e2e -- $exe.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "EDITOR_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Claude 연결과 음성 인식 테스트
+        shell: pwsh
+        env:
+          E2E_SPEECH: '1'
+        run: npm run e2e:ai -- $env:EDITOR_EXE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-screenshots
-          path: e2e/out/*.png
+          path: |
+            e2e/out/*.png
+            e2e/out-ai/*.png
+            e2e/out-ai/*.jpg
       - uses: actions/upload-artifact@v4
         with:
           name: EditorFromAI-windows

@@ -1,7 +1,7 @@
 {
   "name": "editor-from-ai",
   "productName": "EditorFromAI",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "자막, 컷편집, 효과, 음량 조절과 GPU 인코딩을 지원하는 윈도우용 영상 편집기",
   "author": "PPark8093",
   "private": true,
@@ -10,9 +10,12 @@
   "scripts": {
     "start": "electron .",
     "ffmpeg": "node scripts/fetch-ffmpeg.js",
+    "whisper": "node scripts/fetch-whisper.js",
+    "mcp": "node scripts/build-mcp.js",
     "test": "node --test test/*.test.js",
     "e2e": "node e2e/run.js",
-    "dist": "node scripts/fetch-ffmpeg.js win32 && electron-builder --win --x64 --publish never"
+    "e2e:ai": "node e2e/ai.js",
+    "dist": "node scripts/fetch-ffmpeg.js win32 && node scripts/fetch-whisper.js win32 && node scripts/build-mcp.js && electron-builder --win --x64 --publish never"
   },
   "build": {
     "appId": "com.editorfromai.app",
@@ -23,12 +26,21 @@
     },
     "files": [
       "src/**/*",
+      "!src/mcp",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "vendor/ffmpeg-win32",
         "to": "ffmpeg"
+      },
+      {
+        "from": "vendor/whisper-win32",
+        "to": "whisper"
+      },
+      {
+        "from": "vendor/claude",
+        "to": "claude"
       },
       {
         "from": "THIRD_PARTY.md",
@@ -60,8 +72,12 @@
     }
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2",
     "playwright-core": "1.66.1"
   }
 }

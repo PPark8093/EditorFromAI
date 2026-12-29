@@ -196,3 +196,19 @@ export async function proxy(cacheDir, media, { signal, onProgress } = {}) {
     ),
   );
 }
+
+/** 원본의 장면들을 JPEG(base64)로 뽑는다. */
+export async function frames(media, times, longSide) {
+  const k = Math.min(1, longSide / Math.max(media.width, media.height));
+  const size = [media.width, media.height].map((v) => Math.max(2, Math.round((v * k) / 2) * 2)).join(':');
+  const out = [];
+  for (const t of times) {
+    const at = media.kind === 'image' ? [] : ['-ss', String(Math.min(t, Math.max(0, media.duration - 0.1)))];
+    const { stdout } = await run(ffmpegPath, [
+      '-hide_banner', '-nostdin', '-v', 'error', ...at, '-i', media.path, '-an',
+      '-vf', `scale=${size},setsar=1`, '-frames:v', '1', '-q:v', '5', '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-f', 'image2pipe', 'pipe:1',
+    ]);
+    out.push(stdout.toString('base64'));
+  }
+  return out;
+}

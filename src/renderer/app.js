@@ -2,7 +2,9 @@
 
 import * as T from '../shared/timeline.js';
 import { measureSubtitle } from '../shared/subtitles.js';
-import { isExportOpen, openExport } from './exportDialog.js';
+import { initAi } from './aiPanel.js';
+import { openExport } from './exportDialog.js';
+import { isExporting } from './exportJob.js';
 import { initInspector, loadFonts } from './inspector.js';
 import { attachAll } from './library.js';
 import { addSubtitleHere, importAndPlace, initPanels, showTab } from './panels.js';
@@ -124,7 +126,7 @@ function initAutosave() {
 }
 
 window.native.on('close-request', guard(async () => {
-  if (isExportOpen() && !$('ex-start')?.isConnected && !$('ex-done')) {
+  if (isExporting()) {
     const r = await call('dialog:confirm', { message: '내보내는 중이에요. 그만두고 닫을까요?', buttons: ['계속 내보내기', '그만두고 닫기'], cancelId: 0 });
     if (r === 0) return;
     await call('export:cancel');
@@ -373,6 +375,7 @@ async function start() {
     else await call('project:autosave', null);
   } else if (openFile) await openProject(openFile);
   initAutosave();
+  await initAi({ loadProject });
 }
 
 const report = (text) => window.native.invoke('log:renderer', text).catch(() => {});

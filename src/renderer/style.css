@@ -161,3 +161,9 @@ dialog h2 { margin: 0; padding: 18px 22px 6px; font-size: 17px; }
 .shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; }
 .shortcuts div { display: flex; justify-content: space-between; gap: 8px; }
 kbd { background: var(--raised); border-radius: 4px; padding: 0 7px; font: inherit; font-size: 12px; }
+
+#btn-ai::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #6b717d; vertical-align: 1px; }
+#btn-ai.on::before { background: #5fc992; }
+.ai-status { font-weight: 650; }
+.ai-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ai-example { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }

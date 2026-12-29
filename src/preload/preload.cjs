@@ -7,8 +7,10 @@ const CHANNELS = new Set([
   'window:title', 'window:close', 'encoders:list',
   'export:choose', 'export:begin', 'export:asset', 'export:run', 'export:end', 'export:cancel',
   'export:reveal', 'export:play', 'export:log', 'log:renderer',
+  'ai:ready', 'ai:reply', 'ai:install', 'ai:folder', 'ai:copy-config', 'ai:find-files', 'ai:frames', 'ai:free-path',
+  'speech:run', 'speech:cancel',
 ]);
-const EVENTS = new Set(['close-request', 'open-file', 'proxy-progress', 'export-progress']);
+const EVENTS = new Set(['close-request', 'open-file', 'proxy-progress', 'export-progress', 'ai-request', 'ai-clients', 'speech-progress']);
 
 contextBridge.exposeInMainWorld('native', {
   invoke: (channel, ...args) => {

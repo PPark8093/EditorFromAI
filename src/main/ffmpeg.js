@@ -45,9 +45,9 @@ export class ToolError extends Error {
 }
 
 /** 끝까지 실행하고 표준 출력을 돌려준다. onData를 주면 모으지 않고 넘겨준다. */
-export function run(file, args, { signal, onData, timeout } = {}) {
+export function run(file, args, { signal, onData, onError, timeout, cwd } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawnTool(file, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnTool(file, args, { stdio: ['ignore', 'pipe', 'pipe'], cwd });
     const chunks = [];
     let err = '';
     const abort = () => child.kill('SIGKILL');
@@ -57,6 +57,7 @@ export function run(file, args, { signal, onData, timeout } = {}) {
     child.stdout.on('data', onData ?? ((c) => chunks.push(c)));
     child.stderr.on('data', (c) => {
       err = (err + c).slice(-20000);
+      onError?.(c);
     });
     const finish = () => {
       clearTimeout(timer);
@@ -64,13 +65,13 @@ export function run(file, args, { signal, onData, timeout } = {}) {
     };
     child.on('error', (e) => {
       finish();
-      reject(new ToolError(e.code === 'ENOENT' ? 'FFmpeg를 찾을 수 없어요.' : e.message, String(e)));
+      reject(new ToolError(e.code === 'ENOENT' ? `${path.basename(file)}을(를) 찾을 수 없어요.` : e.message, String(e)));
     });
     child.on('close', (code) => {
       finish();
       if (signal?.aborted) reject(signal.reason);
       else if (code === 0) resolve({ stdout: Buffer.concat(chunks), stderr: err });
-      else reject(new ToolError(`FFmpeg 오류 (코드 ${code})`, err));
+      else reject(new ToolError(`${path.basename(file, '.exe')} 오류 (코드 ${code})`, err));
     });
   });
 }
