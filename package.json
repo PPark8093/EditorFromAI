@@ -1,7 +1,7 @@
 {
   "name": "editor-from-ai",
   "productName": "EditorFromAI",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "자막, 컷편집, 효과, 음량 조절과 GPU 인코딩을 지원하는 윈도우용 영상 편집기",
   "author": "PPark8093",
   "private": true,
@@ -11,11 +11,13 @@
     "start": "electron .",
     "ffmpeg": "node scripts/fetch-ffmpeg.js",
     "whisper": "node scripts/fetch-whisper.js",
+    "whisper:gpu": "node scripts/build-whisper-gpu.js",
     "mcp": "node scripts/build-mcp.js",
     "test": "node --test test/*.test.js",
     "e2e": "node e2e/run.js",
     "e2e:ai": "node e2e/ai.js",
-    "dist": "node scripts/fetch-ffmpeg.js win32 && node scripts/fetch-whisper.js win32 && node scripts/build-mcp.js && electron-builder --win --x64 --publish never"
+    "e2e:gpu": "node e2e/speech-gpu.js",
+    "dist": "node scripts/fetch-ffmpeg.js win32 && node scripts/fetch-whisper.js win32 && node scripts/build-whisper-gpu.js && node scripts/build-mcp.js && electron-builder --win --x64 --publish never"
   },
   "build": {
     "appId": "com.editorfromai.app",
@@ -37,6 +39,10 @@
       {
         "from": "vendor/whisper-win32",
         "to": "whisper"
+      },
+      {
+        "from": "vendor/whisper-gpu-win32",
+        "to": "whisper-gpu"
       },
       {
         "from": "vendor/claude",

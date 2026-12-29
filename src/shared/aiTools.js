@@ -113,7 +113,7 @@ export const TOOLS = [
   {
     name: 'transcribe',
     title: '음성 인식',
-    description: '타임라인의 말을 글로 옮긴다. add_subtitles를 켜면 자막으로도 넣는다. PC 안에서 처리하며 처음 한 번은 음성 인식 모델(약 570MB)을 내려받는다. 오래 걸리면 job_id를 돌려주니 check_job으로 확인한다. 같은 소리를 다시 부르면 저장해 둔 결과를 바로 쓴다. 인식이 틀릴 수 있으니 자막을 넣은 뒤 이름이나 전문 용어는 update_subtitles로 고친다.',
+    description: '타임라인의 말을 글로 옮긴다. add_subtitles를 켜면 자막으로도 넣는다. PC 안에서 그래픽카드로 처리하고(쓸 수 없으면 CPU, 결과의 processed_by로 확인) 처음 한 번은 음성 인식 모델(약 570MB)을 내려받는다. 오래 걸리면 job_id를 돌려주니 check_job으로 확인한다. 같은 소리를 다시 부르면 저장해 둔 결과를 바로 쓴다. 인식이 틀릴 수 있으니 자막을 넣은 뒤 이름이나 전문 용어는 update_subtitles로 고친다.',
     inputSchema: obj({
       add_subtitles: bool('결과를 자막으로 넣기. 기본 false'),
       replace_existing: bool('넣을 때 있던 자막을 모두 지우기. 기본 false'),

@@ -44,8 +44,8 @@ export class ToolError extends Error {
   }
 }
 
-/** 끝까지 실행하고 표준 출력을 돌려준다. onData를 주면 모으지 않고 넘겨준다. */
-export function run(file, args, { signal, onData, onError, timeout, cwd } = {}) {
+/** 끝까지 실행하고 표준 출력을 돌려준다. onData를 주면 모으지 않고 넘겨준다. stall(ms) 동안 아무 출력이 없으면 멈춘다. */
+export function run(file, args, { signal, onData, onError, timeout, stall, cwd } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawnTool(file, args, { stdio: ['ignore', 'pipe', 'pipe'], cwd });
     const chunks = [];
@@ -54,13 +54,25 @@ export function run(file, args, { signal, onData, onError, timeout, cwd } = {}) 
     if (signal?.aborted) abort();
     signal?.addEventListener('abort', abort, { once: true });
     const timer = timeout && setTimeout(abort, timeout);
-    child.stdout.on('data', onData ?? ((c) => chunks.push(c)));
+    let quiet = stall && setTimeout(abort, stall);
+    const heard = () => {
+      if (!stall) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(abort, stall);
+    };
+    child.stdout.on('data', (c) => {
+      heard();
+      if (onData) onData(c);
+      else chunks.push(c);
+    });
     child.stderr.on('data', (c) => {
+      heard();
       err = (err + c).slice(-20000);
       onError?.(c);
     });
     const finish = () => {
       clearTimeout(timer);
+      clearTimeout(quiet);
       signal?.removeEventListener('abort', abort);
     };
     child.on('error', (e) => {

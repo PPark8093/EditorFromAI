@@ -454,6 +454,7 @@ handle('speech:run', async (media, options) => {
       signal: speech.signal,
       onProgress: (p) => sendToWindow('speech-progress', p),
       fetcher: (url, init) => net.fetch(url, init),
+      log: (text) => appendFile(path.join(app.getPath('userData'), 'speech.log'), `${new Date().toISOString()} ${text.trim().slice(0, 4000)}\n`).catch(() => {}),
     });
   } finally {
     speech = null;

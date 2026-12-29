@@ -105,6 +105,7 @@ async function runTranscribe(job, args, audioIds) {
   const spans = speechSpans(store.project, { audioIds, start: args.start, end: args.end });
   if (!spans.length) fail('말을 인식할 소리가 없어요. 영상에 소리가 있는지, 음소거돼 있지 않은지 확인해 주세요.');
   const words = new Map();
+  let device = null;
   const stop = () => call('speech:cancel');
   job.controller.signal.addEventListener('abort', stop);
   try {
@@ -112,7 +113,10 @@ async function runTranscribe(job, args, audioIds) {
       job.controller.signal.throwIfAborted();
       const m = T.mediaById(store.project, span.mediaId);
       const part = spans.length > 1 ? ` (${i + 1}/${spans.length})` : '';
-      speechProgress = (p) => job.update(`${p.stage === 'model' ? '모델 받는 중 ' : ''}${Math.floor(p.ratio * 100)}%${part}`);
+      speechProgress = (p) => {
+        device = p.device ?? device;
+        job.update(`${p.stage === 'model' ? '모델 받는 중 ' : ''}${Math.floor(p.ratio * 100)}%${part}${p.device ? `, ${p.device}` : ''}`);
+      };
       words.set(span.mediaId, await call('speech:run', m, { from: span.from, to: span.to, language }));
     }
   } finally {
@@ -136,7 +140,7 @@ async function runTranscribe(job, args, audioIds) {
   }
   const lines = cues.slice(0, MAX_LINES).map((c) => `[${r3(c.start)}-${r3(c.end)}] ${c.text}`);
   return {
-    added_subtitles: added, count: cues.length, transcript: lines.join('\n') || '알아들은 말이 없어요.',
+    added_subtitles: added, count: cues.length, ...(device && { processed_by: device }), transcript: lines.join('\n') || '알아들은 말이 없어요.',
     ...(cues.length > MAX_LINES && { more: `뒤에 ${cues.length - MAX_LINES}줄이 더 있어요. start를 ${r3(cues[MAX_LINES].start)}로 해서 add_subtitles 없이 다시 부르면 이어서 볼 수 있어요.` }),
   };
 }
