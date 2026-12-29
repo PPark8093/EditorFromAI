@@ -189,6 +189,20 @@ await step('잘못된 요청은 이유를 알려준다', async () => {
 });
 
 await step('저장하고 내보낸다', async () => {
+  // 처음 저장할 때는 사용자가 위치를 고른다. 취소하면 저장하지 않는다.
+  const choose = (answer) => app.evaluate(({ dialog }, a) => { dialog.showSaveDialog = async () => a; }, answer);
+  await choose({ canceled: true });
+  await refuse('save_project', {}, /취소/);
+  assert.equal((await use('get_project')).unsaved_changes, true);
+  await mkdir(f('고른 폴더'));
+  await choose({ canceled: false, filePath: f('고른 폴더/작업.efai') });
+  assert.equal((await use('save_project')).saved, f('고른 폴더/작업.efai'));
+  await choose({ canceled: true }); // 이미 저장한 프로젝트는 다시 묻지 않는다
+  await use('seek', { time: 0 });
+  assert.equal((await use('save_project')).saved, f('고른 폴더/작업.efai'));
+  await choose({ canceled: false, filePath: f('다른 이름.efai') });
+  await page.click('#btn-save-as');
+  await page.waitForFunction(() => document.getElementById('project-name').textContent === '다른 이름');
   assert.equal((await use('save_project', { path: f('작업') })).saved, f('작업.efai'));
   assert.equal((await use('get_project')).unsaved_changes, false);
   await writeFile(f('결과.mp4'), '덮어쓰면 안 되는 파일');
@@ -247,7 +261,16 @@ if (process.env.E2E_SPEECH) {
 assert.deepEqual(problems, []);
 
 await step('편집기가 꺼져 있으면 켜서 이어 간다', async () => {
-  await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {});
+  // AI 앱이 연결된 채로 창을 닫아도 오류 없이 끝나야 한다.
+  assert.equal((await use('get_project')).unsaved_changes, false);
+  const crash = f('crash.txt');
+  await app.evaluate((_e, file) => {
+    process.on('uncaughtException', (e) => process.getBuiltinModule('node:fs').writeFileSync(file, e.stack));
+  }, crash);
+  const closed = app.waitForEvent('close', { timeout: 20000 });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await closed;
+  assert.ok(!existsSync(crash), existsSync(crash) && await readFile(crash, 'utf8'));
   app = null;
   page = null;
   await new Promise((r) => { setTimeout(r, 1500); });

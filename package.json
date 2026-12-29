@@ -1,7 +1,7 @@
 {
   "name": "editor-from-ai",
   "productName": "EditorFromAI",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "자막, 컷편집, 효과, 음량 조절과 GPU 인코딩을 지원하는 윈도우용 영상 편집기",
   "author": "PPark8093",
   "private": true,

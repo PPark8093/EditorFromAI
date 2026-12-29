@@ -7,6 +7,7 @@ import * as T from '../shared/timeline.js';
 import { chooseBackend, loadSettings, outputName, outputProject, runExport, toEncoderSettings } from './exportJob.js';
 import { importFiles, mediaInfo } from './library.js';
 import { capture, seek } from './preview.js';
+import { saveProject } from './projectFile.js';
 import { store } from './store.js';
 import { zoomToFit } from './timelineView.js';
 import { call, fileSize, shortTime, toast } from './util.js';
@@ -64,6 +65,7 @@ function subtitleRange(start, end) {
 
 // ---------------------------------------------------------------- 오래 걸리는 작업
 
+let choosing = false; // 저장 위치를 고르는 창이 떠 있는지
 const jobs = new Map();
 let jobSerial = 0;
 
@@ -365,14 +367,18 @@ const HANDLERS = {
   },
 
   async save_project({ path }) {
-    const { project } = store;
-    const file = path || !store.file
-      ? await call('ai:free-path', path, 'efai', store.file ? outputName() : '새 프로젝트') : store.file;
-    await call('project:save', project, file);
-    store.markSaved(project, file);
-    await call('project:autosave', store.dirty ? { project: store.project, file } : null);
-    notify(`저장했어요. ${file}`);
-    return text({ saved: file });
+    const waiting = { status: 'waiting', message: '편집기에 저장 위치를 고르는 창이 떠 있어요. 사용자에게 위치를 골라 달라고 한 뒤 get_project의 file로 저장됐는지 확인하세요.' };
+    if (choosing) return text(waiting);
+    const file = path ? await call('ai:free-path', path, 'efai') : store.file;
+    choosing = !file;
+    const saving = saveProject({ file, front: true }).finally(() => {
+      choosing = false;
+    });
+    saving.then((saved) => saved && notify(`저장했어요. ${saved}`), () => {});
+    // 사람이 위치를 고르는 동안 AI 앱의 제한 시간을 넘기지 않게 한다.
+    const saved = await Promise.race([saving, new Promise((r) => { setTimeout(r, START_WAIT, waiting); })]);
+    if (!saved) fail('사용자가 저장을 취소했어요.');
+    return text(saved === waiting ? waiting : { saved });
   },
 
   async open_project({ path }) {

@@ -9,6 +9,7 @@ import { initInspector, loadFonts } from './inspector.js';
 import { attachAll } from './library.js';
 import { addSubtitleHere, importAndPlace, initPanels, showTab } from './panels.js';
 import { activeSubtitles, initPreview, isPlaying, pause, seek, setMonitorVolume, togglePlay } from './preview.js';
+import { projectName, saveProject } from './projectFile.js';
 import { store } from './store.js';
 import { cancelDrag, commitEdit, initTimeline, zoomBy, zoomToFit } from './timelineView.js';
 import { $, call, guard, h, timecode, toast } from './util.js';
@@ -72,17 +73,14 @@ function duplicate() {
 
 // ---------------------------------------------------------------- 프로젝트 파일
 
-const projectName = () => (store.file ? store.file.split(/[\\/]/).pop().replace(/\.efai$/i, '') : '새 프로젝트');
-
-async function save() {
-  const { project } = store;
-  const file = await call('project:save', project, store.file, projectName());
+/** 처음 저장하거나 as를 켜면 저장할 위치를 묻는다. */
+async function save({ as = false } = {}) {
+  const file = await saveProject({ file: as ? null : store.file });
   if (!file) return false;
-  store.markSaved(project, file);
-  await call('project:autosave', store.dirty ? { project: store.project, file } : null);
   toast('저장했어요.');
   return true;
 }
+const saveAs = () => save({ as: true });
 
 /** 저장하지 않은 내용이 있으면 물어본다. 계속해도 되면 true. */
 async function confirmDiscard() {
@@ -145,7 +143,7 @@ const SHORTCUTS = [
   ['재생/멈춤', 'Space'], ['자르기', 'S'], ['앞부분 버리기', 'Q'], ['뒷부분 버리기', 'W'],
   ['자막 추가', 'T'], ['삭제', 'Delete'], ['복제', 'Ctrl+D'], ['클립 모두 선택', 'Ctrl+A'],
   ['한 프레임 이동', '← →'], ['1초 이동', 'Shift+← →'], ['처음/끝으로', 'Home / End'], ['앞/뒤 컷으로', '↑ ↓'],
-  ['실행 취소', 'Ctrl+Z'], ['다시 실행', 'Ctrl+Y'], ['저장', 'Ctrl+S'], ['열기', 'Ctrl+O'],
+  ['실행 취소', 'Ctrl+Z'], ['다시 실행', 'Ctrl+Y'], ['저장', 'Ctrl+S'], ['다른 이름으로 저장', 'Ctrl+Shift+S'], ['열기', 'Ctrl+O'],
   ['내보내기', 'Ctrl+E'], ['타임라인 확대', 'Ctrl+휠, + -'], ['전체 보기', 'Shift+Z'], ['단축키 보기', 'F1'],
 ];
 
@@ -173,7 +171,7 @@ function onKeyDown(e) {
   const typing = e.target.closest?.('textarea, input[type=number], input[type=text], select');
   if (ctrl) {
     const map = {
-      KeyS: guard(save), KeyO: guard(() => openProject()), KeyN: guard(newProject), KeyE: openExport,
+      KeyS: guard(e.shiftKey ? saveAs : save), KeyO: guard(() => openProject()), KeyN: guard(newProject), KeyE: openExport,
       ...(typing ? {} : {
         KeyZ: () => (e.shiftKey ? store.redo() : store.undo()), KeyY: () => store.redo(), KeyD: duplicate,
         KeyA: () => store.select('clip', store.project.clips.map((c) => c.id)),
@@ -327,6 +325,7 @@ async function start() {
   on('btn-new', guard(newProject));
   on('btn-open', guard(() => openProject()));
   on('btn-save', guard(save));
+  on('btn-save-as', guard(saveAs));
   on('btn-undo', () => store.undo());
   on('btn-redo', () => store.redo());
   on('btn-help', showHelp);
