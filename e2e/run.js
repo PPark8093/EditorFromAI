@@ -61,6 +61,11 @@ const setSlider = async (label, value) => {
   await input.press('Enter');
   await input.blur();
 };
+/** 타임라인은 바뀔 때마다 새로 그려지므로 위치를 한 번에 읽는다. */
+const boxOf = (id) => page.evaluate((x) => {
+  const { x: left, y, width, height } = document.querySelector(`.item[data-id="${x}"]`).getBoundingClientRect();
+  return { x: left, y, width, height };
+}, id);
 const step = async (name, fn) => {
   try {
     await fn();
@@ -123,15 +128,14 @@ await step('마우스로 다듬기와 순서 바꾸기', async () => {
   await page.waitForTimeout(200);
   const before = (await state()).project;
   const last = before.clips[3].id;
-  const el = page.locator(`.item[data-id="${last}"]`);
-  const box = await el.boundingBox();
+  const box = await boxOf(last);
   await page.mouse.move(box.x + box.width - 3, box.y + 30);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 40, box.y + 30, { steps: 5 });
   await page.mouse.up();
   assert.ok((await state()).project.clips[3].out < before.clips[3].out - 0.1);
   await page.keyboard.press('Control+z');
-  const first = await page.locator(`.item[data-id="${before.clips[0].id}"]`).boundingBox();
+  const first = await boxOf(before.clips[0].id);
   await page.mouse.move(box.x + 30, box.y + 30);
   await page.mouse.down();
   await page.mouse.move(first.x + 20, box.y + 30, { steps: 8 });

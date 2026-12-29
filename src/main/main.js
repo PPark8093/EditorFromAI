@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, powerSaveBlocker, protocol, session, shell } from 'electron';
 import { createReadStream, existsSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { probeEncoders } from './encoderProbe.js';
 import { exportVideo } from './exporter.js';
 import { killAll } from './ffmpeg.js';
-import { AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, peaks, probe, proxy, thumbnails } from './media.js';
+import { AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, frames, peaks, probe, proxy, thumbnails } from './media.js';
+import { findMediaFiles, freePath } from './files.js';
+import { startAiBridge } from './aiBridge.js';
+import { transcribe } from './speech.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECT_FILTER = [{ name: 'EditorFromAI 프로젝트', extensions: ['efai'] }];
@@ -148,10 +151,14 @@ if (!process.env.EDITOR_USER_DATA && !app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'local-fonts'));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'local-fonts');
     createWindow();
+    bridgeStarted = initAi().catch((e) => console.warn('AI bridge', e));
   });
 }
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', killAll);
+app.on('will-quit', () => {
+  bridge?.close();
+  killAll();
+});
 
 // ---------------------------------------------------------------- IPC
 
@@ -373,3 +380,69 @@ handle('export:reveal', (file) => shell.showItemInFolder(file));
 handle('export:play', (file) => shell.openPath(file));
 handle('export:log', () => shell.openPath(logFile()));
 handle('log:renderer', (text) => appendFile(path.join(app.getPath('userData'), 'app.log'), `${new Date().toISOString()} ${text}\n`));
+
+// ---------------------------------------------------------------- AI 연결
+
+let bridge = null;
+let bridgeStarted = null;
+let speech = null;
+
+const aiFiles = () => (app.isPackaged ? path.join(process.resourcesPath, 'claude') : path.resolve(SRC, '..', 'vendor', 'claude'));
+
+async function initAi() {
+  bridge = await startAiBridge({
+    dir: app.getPath('userData'),
+    launch: { command: process.execPath, args: app.isPackaged ? [] : [path.resolve(SRC, '..'), ...process.argv.filter((a) => a === '--no-sandbox')] },
+    send: (request) => win?.webContents.send('ai-request', request),
+    onClients: (count) => win?.webContents.send('ai-clients', count),
+  });
+}
+
+handle('ai:ready', async () => {
+  await bridgeStarted;
+  bridge?.ready();
+  return bridge?.clients() ?? 0;
+});
+handle('ai:reply', (id, result) => bridge?.reply(id, result));
+
+/** Claude 앱의 설치 화면을 연다. 연결된 앱이 없으면 파일이 있는 폴더를 보여준다. */
+handle('ai:install', async () => {
+  const file = path.join(aiFiles(), 'EditorFromAI.mcpb');
+  if (!existsSync(file)) throw new Error('연결 파일이 없어요. 편집기를 다시 설치해 주세요.');
+  const failed = await shell.openPath(file);
+  if (failed) shell.showItemInFolder(file);
+  return !failed;
+});
+handle('ai:folder', () => shell.showItemInFolder(path.join(aiFiles(), 'EditorFromAI.mcpb')));
+handle('ai:copy-config', () => clipboard.writeText(JSON.stringify({
+  mcpServers: {
+    editorfromai: { command: process.execPath, args: [path.join(aiFiles(), 'server.mjs')], env: { ELECTRON_RUN_AS_NODE: '1' } },
+  },
+}, null, 2)));
+
+handle('ai:find-files', (folder, query) => findMediaFiles({
+  folders: folder ? [folder] : ['videos', 'downloads', 'desktop', 'documents', 'music', 'pictures'].map((n) => app.getPath(n)),
+  query,
+  extensions: [...VIDEO_EXT, ...AUDIO_EXT, ...IMAGE_EXT, 'efai'],
+}));
+handle('ai:frames', (media, times, longSide) => frames(media, times, longSide));
+handle('ai:free-path', (given, kind, name) => freePath(
+  given ?? path.join(app.getPath(kind === 'mp4' ? 'videos' : 'documents'), `${name}.${kind}`), kind,
+));
+
+handle('speech:run', async (media, options) => {
+  if (speech) throw new Error('이미 음성 인식을 하고 있어요.');
+  speech = new AbortController();
+  try {
+    return await transcribe(media, options, {
+      modelDir: path.join(app.getPath('userData'), 'models'),
+      cacheDir: cacheDir(),
+      signal: speech.signal,
+      onProgress: (p) => win?.webContents.send('speech-progress', p),
+      fetcher: (url, init) => net.fetch(url, init),
+    });
+  } finally {
+    speech = null;
+  }
+});
+handle('speech:cancel', () => speech?.abort());

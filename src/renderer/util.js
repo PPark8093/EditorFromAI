@@ -33,6 +33,7 @@ export function toast(message, kind = '') {
   const el = h('div', { className: `toast ${kind}` }, message);
   $('toasts').append(el);
   setTimeout(() => el.remove(), kind === 'error' ? 7000 : 3500);
+  return el;
 }
 
 export function guard(fn) {
