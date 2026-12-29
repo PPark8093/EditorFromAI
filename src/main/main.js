@@ -101,6 +101,17 @@ async function serveMedia(request) {
 
 // ---------------------------------------------------------------- 창
 
+const sendToWindow = (channel, payload) => win?.webContents.send(channel, payload);
+
+/** 다른 앱을 쓰는 중이어도 답할 창이 보이게 한다. */
+function bringToFront() {
+  if (win.isMinimized()) win.restore();
+  win.setAlwaysOnTop(true);
+  win.focus();
+  win.setAlwaysOnTop(false);
+  if (!win.isFocused()) win.flashFrame(true);
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440,
@@ -130,6 +141,10 @@ function createWindow() {
     if (forceClose) return;
     e.preventDefault();
     win.webContents.send('close-request');
+  });
+  // 창이 닫힌 뒤에도 AI 연결이나 작업이 끝나면서 알림을 보내려 할 수 있다.
+  win.on('closed', () => {
+    win = null;
   });
   win.loadURL('app://editor/renderer/index.html');
 }
@@ -219,7 +234,7 @@ handle('media:thumbnails', async (media) => {
 });
 handle('media:peaks', (media) => peaks(cacheDir(), media));
 handle('media:proxy', async (media) => {
-  const onProgress = (ratio) => win?.webContents.send('proxy-progress', { id: media.id, ratio });
+  const onProgress = (ratio) => sendToWindow('proxy-progress', { id: media.id, ratio });
   return mediaUrl(await proxy(cacheDir(), media, { onProgress }));
 });
 
@@ -247,14 +262,15 @@ handle('project:open', async (given) => {
   return { file, data };
 });
 
-handle('project:save', async (project, given, suggested) => {
+handle('project:save', async (project, given, { name, near, front } = {}) => {
   let file = given;
   if (!file) {
+    if (front) bringToFront();
     const r = await dialog.showSaveDialog(win, {
-      title: '프로젝트 저장', defaultPath: path.join(app.getPath('documents'), `${suggested || '새 프로젝트'}.efai`), filters: PROJECT_FILTER,
+      title: '프로젝트를 저장할 위치', defaultPath: near ?? path.join(app.getPath('documents'), `${name || '새 프로젝트'}.efai`), filters: PROJECT_FILTER,
     });
     if (r.canceled) return null;
-    file = r.filePath;
+    file = r.filePath.toLowerCase().endsWith('.efai') ? r.filePath : `${r.filePath}.efai`;
   }
   await safeWrite(file, JSON.stringify(project, null, 1));
   return file;
@@ -340,7 +356,7 @@ handle('export:run', async ({ project, settings, output, overlay, images }) => {
   log(`EditorFromAI ${app.getVersion()} ${os.release()} ${new Date().toISOString()}`);
   log(JSON.stringify(settings));
   const onProgress = (p) => {
-    win?.webContents.send('export-progress', p);
+    sendToWindow('export-progress', p);
     win?.setProgressBar(p.stage === 'video' ? p.ratio : 2);
   };
   try {
@@ -393,8 +409,8 @@ async function initAi() {
   bridge = await startAiBridge({
     dir: app.getPath('userData'),
     launch: { command: process.execPath, args: app.isPackaged ? [] : [path.resolve(SRC, '..'), ...process.argv.filter((a) => a === '--no-sandbox')] },
-    send: (request) => win?.webContents.send('ai-request', request),
-    onClients: (count) => win?.webContents.send('ai-clients', count),
+    send: (request) => sendToWindow('ai-request', request),
+    onClients: (count) => sendToWindow('ai-clients', count),
   });
 }
 
@@ -426,9 +442,7 @@ handle('ai:find-files', (folder, query) => findMediaFiles({
   extensions: [...VIDEO_EXT, ...AUDIO_EXT, ...IMAGE_EXT, 'efai'],
 }));
 handle('ai:frames', (media, times, longSide) => frames(media, times, longSide));
-handle('ai:free-path', (given, kind, name) => freePath(
-  given ?? path.join(app.getPath(kind === 'mp4' ? 'videos' : 'documents'), `${name}.${kind}`), kind,
-));
+handle('ai:free-path', (given, kind, name) => freePath(given ?? path.join(app.getPath('videos'), `${name}.${kind}`), kind));
 
 handle('speech:run', async (media, options) => {
   if (speech) throw new Error('이미 음성 인식을 하고 있어요.');
@@ -438,7 +452,7 @@ handle('speech:run', async (media, options) => {
       modelDir: path.join(app.getPath('userData'), 'models'),
       cacheDir: cacheDir(),
       signal: speech.signal,
-      onProgress: (p) => win?.webContents.send('speech-progress', p),
+      onProgress: (p) => sendToWindow('speech-progress', p),
       fetcher: (url, init) => net.fetch(url, init),
     });
   } finally {

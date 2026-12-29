@@ -262,8 +262,8 @@ export const TOOLS = [
   {
     name: 'save_project',
     title: '프로젝트 저장',
-    description: '프로젝트를 저장한다. 이미 저장한 적이 있으면 그 파일에, 아니면 문서 폴더에 새 파일로 저장한다. path로 새 파일을 정할 수 있고 다른 파일을 덮어쓰지 않는다.',
-    inputSchema: obj({ path: str('저장할 .efai 파일의 전체 경로') }),
+    description: '프로젝트를 저장한다. 이미 저장한 적이 있으면 그 파일에 저장하고, 처음이면 편집기에 저장 위치를 고르는 창을 띄운다. path는 사용자가 위치를 직접 말했을 때만 적는다. 그때는 다른 파일을 덮어쓰지 않는다.',
+    inputSchema: obj({ path: str('사용자가 말한 위치의 .efai 파일 전체 경로') }),
     annotations: EDIT,
   },
   {
