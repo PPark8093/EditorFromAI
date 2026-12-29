@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +19,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        id: vulkan
+        with:
+          path: vendor/vulkan
+          key: vulkan-${{ runner.os }}-${{ hashFiles('scripts/build-whisper-gpu.js') }}
+      - name: Vulkan SDK 설치
+        shell: pwsh
+        env:
+          VERSION: 1.4.341.1
+        run: |
+          $file = "$env:RUNNER_TEMP/vulkan-sdk.exe"
+          curl.exe -fL --retry 3 -sS -o $file "https://sdk.lunarg.com/sdk/download/$env:VERSION/windows/vulkansdk-windows-X64-$env:VERSION.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash $file).Hash -ne 'BCF2D75AA9556889AB974858666E20B3655B6055A0DB704CCB47279FF33B5BFE') { throw '체크섬이 달라요' }
+          Start-Process $file -ArgumentList '--accept-licenses --default-answer --confirm-command install' -Wait
+          "VULKAN_SDK=C:/VulkanSDK/$env:VERSION" >> $env:GITHUB_ENV
+          "C:/VulkanSDK/$env:VERSION/Bin" >> $env:GITHUB_PATH
       - run: npm run dist
       - run: npm test
       - name: 설치 파일로 설치한 뒤 실행 테스트
@@ -35,7 +52,28 @@ jobs:
         shell: pwsh
         env:
           E2E_SPEECH: '1'
-        run: npm run e2e:ai -- $env:EDITOR_EXE
+        run: |
+          npm run e2e:ai -- $env:EDITOR_EXE
+          $code = $LASTEXITCODE
+          Get-Content "$env:APPDATA/EditorFromAI/speech.log" -ErrorAction SilentlyContinue
+          exit $code
+      # 빌드 서버에는 GPU가 없어서 CPU로 흉내 내는 Vulkan 드라이버로 설치된 GPU 부품을 돌려 본다.
+      - name: 음성 인식 GPU 부품 테스트
+        shell: pwsh
+        env:
+          MESA: 26.3.3
+          GGML_VK_VISIBLE_DEVICES: '0'
+          GGML_VK_DISABLE_COOPMAT: '1' # 흉내 낼 때는 이 기능이 오히려 느리다
+        run: |
+          curl.exe -fL --retry 3 -sS -o "$env:RUNNER_TEMP/mesa.7z" "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash "$env:RUNNER_TEMP/mesa.7z").Hash -ne '13E1EAC06EAE95235D9FC539479E76249AAE620073DB2A9F3724C25A4D92F48C') { throw '체크섬이 달라요' }
+          7z x "$env:RUNNER_TEMP/mesa.7z" "-o$env:RUNNER_TEMP/mesa" -y | Out-Null
+          $icd = (Get-ChildItem "$env:RUNNER_TEMP/mesa/x64" -Recurse -Filter 'lvp_icd*.json' | Select-Object -First 1).FullName
+          New-Item 'HKLM:/SOFTWARE/Khronos/Vulkan/Drivers' -Force | Out-Null
+          New-ItemProperty 'HKLM:/SOFTWARE/Khronos/Vulkan/Drivers' -Name $icd -Value 0 -PropertyType DWord -Force | Out-Null
+          $env:EDITOR_WHISPER_GPU_DIR = Join-Path (Split-Path $env:EDITOR_EXE) 'resources/whisper-gpu'
+          npm run e2e:gpu
       - uses: actions/upload-artifact@v4
         if: always()
         with:

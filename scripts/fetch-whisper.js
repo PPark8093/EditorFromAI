@@ -20,7 +20,7 @@ const build = BUILDS[platform];
 if (!build) throw new Error(`지원하지 않는 플랫폼: ${platform}`);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const target = path.join(root, 'vendor', `whisper-${platform}`);
-const marker = path.join(target, `.2-${build.sha256}`);
+const marker = path.join(target, `.3-${build.sha256}`);
 if (existsSync(marker)) {
   console.log(`whisper.cpp 준비됨: ${target}`);
   process.exit(0);
@@ -39,6 +39,7 @@ try {
   const archive = await download(`https://github.com/ggml-org/whisper.cpp/releases/download/${VERSION}/${build.file}`, build.file, build.sha256);
   const vad = await download(`https://raw.githubusercontent.com/ggml-org/whisper.cpp/${VERSION}/models/${VAD.source}`, VAD.file, VAD.sha256);
   const license = await download(`https://raw.githubusercontent.com/ggml-org/whisper.cpp/${VERSION}/LICENSE`, 'LICENSE', '94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d');
+  const sample = await download(`https://raw.githubusercontent.com/ggml-org/whisper.cpp/${VERSION}/samples/jfk.wav`, 'jfk.wav', '59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e');
   const unpacked = path.join(temp, 'out');
   await mkdir(unpacked);
   if (build.file.endsWith('.zip') && process.platform !== 'win32') execFileSync('unzip', ['-q', archive, '-d', unpacked]);
@@ -53,6 +54,7 @@ try {
     if (build.keep.test(f)) await cp(path.join(source, f), path.join(target, f), { verbatimSymlinks: true });
   }
   await cp(vad, path.join(target, VAD.file));
+  await cp(sample, path.join(target, 'jfk.wav')); // GPU가 제대로 인식하는지 시험할 때 쓰는 녹음
   await cp(license, path.join(target, 'LICENSE.txt'));
   await writeFile(marker, '');
   console.log(`whisper.cpp 준비됨: ${target}`);
